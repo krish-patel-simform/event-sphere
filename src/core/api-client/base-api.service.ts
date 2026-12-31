@@ -2,6 +2,7 @@
 // React Query hooks call those services; components only use the hooks.
 import axios, { isAxiosError, type AxiosRequestConfig } from "axios";
 import { z } from "zod";
+import { reportApiFailure } from "./report-api-failure";
 
 /** One axios instance for the whole app: interceptors attach here. */
 export const baseApiService = axios.create({
@@ -85,10 +86,19 @@ export class ApiError extends Error {
     message: string,
     readonly fieldErrors: Record<string, string[]> = {},
     readonly details: Record<string, unknown> = {},
+    /** The server's x-request-id: the same id is in its logs and its Sentry event. */
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = "ApiError";
   }
+}
+
+/** The x-request-id header of a response, if the server sent one (every route() does). */
+function requestIdOf(headers: unknown): string | undefined {
+  if (typeof headers !== "object" || headers === null) return undefined;
+  const value = (headers as Record<string, unknown>)["x-request-id"];
+  return typeof value === "string" ? value : undefined;
 }
 
 // The failure envelope every route returns (core/http/route-handler). `details` keeps any other
@@ -117,12 +127,16 @@ function toApiError(error: unknown): ApiError {
       "Could not reach the server. Check your connection and try again.",
     );
   }
+  const requestId = requestIdOf(error.response.headers);
   const parsed = errorEnvelopeSchema.safeParse(error.response.data);
   if (!parsed.success) {
     return new ApiError(
       error.response.status,
       "UNKNOWN",
       "Something went wrong",
+      {},
+      {},
+      requestId,
     );
   }
   const { code, message, details } = parsed.data.error;
@@ -132,17 +146,43 @@ function toApiError(error: unknown): ApiError {
     message,
     details?.fieldErrors ?? {},
     details ?? {},
+    requestId,
   );
 }
 
-/** Sends the request and returns the raw response body; any failure becomes an ApiError. */
-async function send(config: AxiosRequestConfig): Promise<unknown> {
+/**
+ * Sends the request and returns the raw response body and its request id; any failure becomes an
+ * ApiError, and the ones that mean a bug or an outage are reported (report-api-failure.ts).
+ */
+async function send(
+  config: AxiosRequestConfig,
+): Promise<{ body: unknown; requestId: string | undefined }> {
   try {
-    const { data } = await baseApiService.request<unknown>(config);
-    return data;
+    const { data, headers } = await baseApiService.request<unknown>(config);
+    return { body: data, requestId: requestIdOf(headers) };
   } catch (error) {
-    throw toApiError(error);
+    const apiError = toApiError(error);
+    reportApiFailure(apiError, config);
+    throw apiError;
   }
+}
+
+/** The response is not the shape the schema promises: a contract bug, reported with the paths. */
+function invalidResponse(
+  config: AxiosRequestConfig,
+  requestId: string | undefined,
+  issues: readonly z.core.$ZodIssue[],
+): ApiError {
+  const error = new ApiError(
+    200,
+    "INVALID_RESPONSE",
+    "Unexpected server response",
+    {},
+    {},
+    requestId,
+  );
+  reportApiFailure(error, config, issues);
+  return error;
 }
 
 /** Calls the API and returns the parsed `data` of the `{ data }` envelope. */
@@ -156,14 +196,14 @@ export async function apiRequest(
   config: AxiosRequestConfig,
   dataSchema?: z.ZodType,
 ): Promise<unknown> {
-  const body = await send(config);
+  const { body, requestId } = await send(config);
 
   if (!dataSchema) return undefined;
 
   // Never trust the shape: parse `data` with the same schema the server responds with.
   const parsed = z.object({ data: dataSchema }).safeParse(body);
   if (!parsed.success) {
-    throw new ApiError(200, "INVALID_RESPONSE", "Unexpected server response");
+    throw invalidResponse(config, requestId, parsed.error.issues);
   }
   return parsed.data.data;
 }
@@ -195,13 +235,13 @@ export async function apiRequestPage(
   rowsSchema: z.ZodType,
   metaSchema: z.ZodType = pageMetaSchema,
 ): Promise<{ items: unknown; meta: unknown }> {
-  const body = await send(config);
+  const { body, requestId } = await send(config);
 
   const parsed = z
     .object({ data: rowsSchema, meta: metaSchema })
     .safeParse(body);
   if (!parsed.success) {
-    throw new ApiError(200, "INVALID_RESPONSE", "Unexpected server response");
+    throw invalidResponse(config, requestId, parsed.error.issues);
   }
   return { items: parsed.data.data, meta: parsed.data.meta };
 }
