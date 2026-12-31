@@ -17,6 +17,7 @@ export { DataTable, type DataColumn } from "./DataTable";
 export { DateBar } from "./DateBar";
 export { DatePicker } from "./DatePicker";
 export { DescriptionList, type DescriptionItem } from "./DescriptionList";
+export { ErrorFallback, type ErrorBoundaryName } from "./ErrorFallback";
 export { Dialog, DialogBody, DialogFooter } from "./Dialog";
 export { FilterSelect } from "./FilterSelect";
 export { FormSection } from "./FormSection";
