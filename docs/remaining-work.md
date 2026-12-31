@@ -656,17 +656,30 @@ only (the KPI cards and the 14-day registrations chart stay as they were). Amoun
 
 ## 6. Quality, monitoring and delivery
 
-- [ ] **Sentry** (MON-1 to 3): not installed. Failures should be reported without personal data.
-      One place is ready: `reportFailure` in `src/core/http/report-failure.ts` logs a description
-      without the raw error and has a TODO for `Sentry.captureException`.
-- [ ] **Error pages and states** (ERR-1 to 4): no `error.tsx`, `global-error.tsx`, `not-found.tsx`
-      or `loading.tsx` (checked 2026-12-03), and no offline or network detection.
+- [ ] **Sentry** (MON-1 to 3): BUILT 2026-12-31 (`@sentry/nextjs` 11.30, project `event-sphere`),
+      tests passing. Browser and server SDKs start from `instrumentation-client.ts` and
+      `instrumentation.ts`, shared options in `src/core/monitoring/` (no personal data:
+      `dataCollection` off, `scrub-event.ts` as `beforeSend`). Reported: uncaught errors and
+      rejections (Sentry itself), route 500s with `requestId` + `route` tags (`route-handler.ts`),
+      handled failures as warnings (`reportFailure`), client 5xx and `INVALID_RESPONSE`
+      (`base-api.service.ts`), error pages; user = id only. Still open: - [ ] Check by hand that events arrive: a thrown error in the browser,
+      `Promise.reject(new Error("MON-2 test"))` in the console, a route that throws; open each
+      event and confirm no email, cookie or body, and the `requestId` tag. - [ ] Vercel: add `SENTRY_AUTH_TOKEN` (from `.env.sentry-build-plugin`, never committed) so
+      source maps are uploaded and production stack traces are readable. - [ ] The email worker (`scripts/email-worker.ts`) is its own Node process: Sentry does not
+      start there. Decide whether it needs its own `Sentry.init`. - [ ] Then mark MON-1, MON-2, MON-3 Done in the catalog.
+- [ ] **Error pages and states** (ERR-1 to 4): `app/error.tsx`, `app/(app)/error.tsx` (keeps the
+      side menu), `app/global-error.tsx` and `app/not-found.tsx` built 2026-12-31 (shared
+      `ErrorFallback` in `src/core/ui`). Offline detection (ERR-3) is done. Still open: the rest of
+      ERR-1/2/4 (loading, empty and error states on every data view) before the catalog moves.
 - [ ] **State** (STATE-1): only one Redux slice exists (`auth-flow`, in `src/redux/slices`). The
       project fetches with React Query and keeps Redux for client state, so decide which of auth,
       profile, events, registrations, notifications, polling and dashboard need a slice, and note it
       in the docs.
-- [ ] **Structured logs and request IDs** (BE-8): not done. Failures go through `reportFailure`; add
-      request IDs and structured logs there.
+- [ ] **Structured logs and request IDs** (BE-8): BUILT 2026-12-31. `src/core/http/logger.ts`
+      writes one JSON line per entry in production (readable `message, fields` locally), blanks
+      secret keys; `route()` logs one line per request (`requestId`, method, path, status,
+      `durationMs`), and the same id is the `x-request-id` header and the Sentry tag. Still open:
+      check the JSON lines in Vercel's logs after deploying, then mark BE-8 Done.
 - [ ] **Tests**: Playwright does not exist (no `playwright.config`, no e2e folder; TEST-2: sign up,
       login, register for an event, poll, payment, plus the event journey: create, add session,
       publish, find, open). Jest is set up (`jest.config.ts`). Repositories are only covered through
