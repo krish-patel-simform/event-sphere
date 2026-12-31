@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PermissionCode } from "@/src/core/auth/permission-catalog";
-import { Alert, buttonStyles, cn } from "@/src/core/ui";
+import { Alert, buttonStyles } from "@/src/core/ui";
 import { usePermissions } from "../hooks/usePermissions";
 import { AUTH_ROUTES } from "../routes";
 
@@ -50,9 +50,18 @@ export function PermissionGate({
         className="mx-auto max-w-md"
       >
         You need an account to see this page.
-        <Link href={AUTH_ROUTES.login} className={cn(buttonStyles(), "mt-3")}>
-          Log in
-        </Link>
+        {/* A guest is not stuck here: the public event list needs no account. */}
+        <div className="mt-3 flex flex-wrap gap-3">
+          <Link href={AUTH_ROUTES.login} className={buttonStyles()}>
+            Log in
+          </Link>
+          <Link
+            href="/events"
+            className={buttonStyles({ variant: "secondary" })}
+          >
+            Browse events
+          </Link>
+        </div>
       </Alert>
     );
   }

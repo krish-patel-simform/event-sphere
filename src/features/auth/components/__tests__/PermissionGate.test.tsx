@@ -67,6 +67,11 @@ describe("PermissionGate", () => {
       "href",
       "/login",
     );
+    // The way out for a guest who only wants to look around: the public event list.
+    expect(screen.getByRole("link", { name: "Browse events" })).toHaveAttribute(
+      "href",
+      "/events",
+    );
     expect(screen.queryByText("Private page")).not.toBeInTheDocument();
   });
 
