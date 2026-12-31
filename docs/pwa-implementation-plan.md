@@ -191,14 +191,17 @@ file-convention page (read before writing).
 
 **As built (status: done 2026-12-09)**
 
-- Icons are **downloaded, not generated**: Icons8 "Calendar" (Fluency), 192, 512 and 180 px PNGs.
-  Icons8's free license asks for a credit; it is in the comment in `app/manifest.ts`. Add it to the
-  README or docs credits in Phase 8.
+- Icons first shipped as the downloaded Icons8 "Calendar". **Replaced 2026-12-31** by our own
+  "Agenda E" mark (an E of three schedule rows with an amber live dot, on the brand navy), the same
+  drawing as `src/core/ui/Logo.tsx`, so the tab, the home screen and the in-app logo match. No
+  Icons8 credit is needed any more. The files are static (made once from the SVG, not by a script in
+  the repo): `app/icon.svg` (tab, `sizes="any"`), `app/favicon.ico` (16/32/48), `app/apple-icon.png`
+  (180, full square: iOS rounds it), `public/icons/icon-192.png`, `icon-512.png` (rounded tile) and
+  `icon-maskable-512.png` (full square, E inside the safe zone). The Next.js starter SVGs in
+  `public/` were removed.
 - `app/apple-icon.png` instead of `public/icons/apple-touch-icon.png`: the file name is a Next.js
   convention, so the `<link rel="apple-touch-icon">` tag is added for us.
-- **No maskable icon yet.** The downloaded icons have a transparent background, and the calendar is
-  too large for the Android crop circle. A maskable icon needs a full-bleed colored square. Optional
-  later; it does not block installing.
+- **Maskable icon added 2026-12-31** (`purpose: "maskable"` in the manifest).
 - **No CSP change.** `default-src 'self'` already covers `manifest-src`, so the planned
   `next.config.ts` edit was not needed.
 - **Known iOS limit:** the 180 px icon is transparent and iOS paints black behind transparency, so
