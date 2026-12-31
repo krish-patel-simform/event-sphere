@@ -10,6 +10,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity } from "react";
 import { ApiError } from "@/src/core/api-client/base-api.service";
+import { setMonitoringUser } from "@/src/core/monitoring/capture";
 import { NeedsConnectionNote } from "@/src/core/network/NeedsConnectionNote";
 import { authApiService } from "@/src/features/auth/api/auth-api.service";
 import {
@@ -35,6 +36,10 @@ jest.mock("@/src/features/auth/api/auth-api.service", () => ({
 }));
 const getMe = jest.mocked(authApiService.getMe);
 const logout = jest.mocked(authApiService.logout);
+jest.mock("@/src/core/monitoring/capture", () => ({
+  setMonitoringUser: jest.fn(),
+}));
+const mockSetMonitoringUser = jest.mocked(setMonitoringUser);
 
 const me: MeDto = {
   id: "0b0f6a1e-6a0d-4f6e-9a55-1f6f2f0f9a11",
@@ -79,6 +84,32 @@ beforeEach(() => {
 // The side menu is rendered twice (desktop and drawer); either button does the same.
 const logOutButton = async () =>
   (await screen.findAllByRole("button", { name: "Log out", hidden: true }))[0];
+
+describe("DashboardSession: who Sentry says hit an error", () => {
+  beforeEach(() => mockSetMonitoringUser.mockClear());
+
+  it("is the signed-in user's id, and only the id", async () => {
+    renderSession();
+
+    await waitFor(() =>
+      expect(mockSetMonitoringUser).toHaveBeenLastCalledWith(me.id),
+    );
+    expect(JSON.stringify(mockSetMonitoringUser.mock.calls)).not.toContain(
+      me.email,
+    );
+  });
+
+  it("is nobody for a guest (401)", async () => {
+    getMe.mockRejectedValue(
+      new ApiError(401, "UNAUTHENTICATED", "Not signed in"),
+    );
+    renderSession();
+
+    await screen.findByText("Page content");
+    expect(mockSetMonitoringUser).toHaveBeenLastCalledWith(null);
+    expect(mockSetMonitoringUser).not.toHaveBeenCalledWith(expect.any(String));
+  });
+});
 
 describe("DashboardSession", () => {
   it("shows a loading state and no page content while the user loads", () => {
