@@ -53,3 +53,21 @@ export function describeError(error: unknown): SafeErrorDescription {
       .slice(0, MAX_STACK_FRAMES),
   };
 }
+
+/**
+ * For an error tracker: a failed query's code, table and constraint as a "database" context
+ * (no values), or nothing for any other error. Sentry's copy of the message is replaced by
+ * scrub-event.ts, so this is what still says what went wrong.
+ */
+export function databaseContext(
+  description: SafeErrorDescription,
+): { database: Record<string, string | undefined> } | undefined {
+  if (!description.dbCode) return undefined;
+  return {
+    database: {
+      code: description.dbCode,
+      table: description.table,
+      constraint: description.constraint,
+    },
+  };
+}

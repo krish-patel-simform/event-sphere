@@ -6,6 +6,7 @@ import {
   resolveCurrentUser,
   type CurrentUser,
 } from "../../auth/server/auth-session";
+import { captureError } from "../../monitoring/capture";
 import { assertRateLimit } from "../rate-limit";
 import {
   ConflictError,
@@ -33,6 +34,10 @@ const mockResolveCurrentUser = jest.mocked(resolveCurrentUser);
 // The limiter and Redis stay out of the test: only what route() asks of the limiter is checked.
 jest.mock("../rate-limit", () => ({ assertRateLimit: jest.fn() }));
 const mockAssertRateLimit = jest.mocked(assertRateLimit);
+
+// Sentry stays out too: only what route() reports is checked (MON-3).
+jest.mock("../../monitoring/capture", () => ({ captureError: jest.fn() }));
+const mockCaptureError = jest.mocked(captureError);
 
 /** Simulates the request's access token: none, invalid (resolves to null), or a valid user. */
 function signInAs(
@@ -338,6 +343,97 @@ describe("route()", () => {
     const res = await GET(get(), noParams);
 
     expect(res.headers.get("x-request-id")).toMatch(/^[0-9a-f-]{36}$/);
+    log.mockRestore();
+  });
+});
+
+describe("route() monitoring (MON-3, BE-8)", () => {
+  let consoleError: jest.SpyInstance;
+
+  beforeEach(() => {
+    consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    mockCaptureError.mockClear();
+  });
+
+  afterEach(() => {
+    consoleError.mockRestore();
+    delete process.env.LOG_LEVEL;
+  });
+
+  it("reports an unexpected error to Sentry once, under the request id the client gets", async () => {
+    const error = new Error("boom");
+    const GET = route({ auth: "public" }, async () => {
+      throw error;
+    });
+
+    const res = await GET(
+      get("http://localhost/api/test?search=ankit"),
+      noParams,
+    );
+
+    expect(mockCaptureError).toHaveBeenCalledTimes(1);
+    expect(mockCaptureError).toHaveBeenCalledWith(error, {
+      // The path, never the query string: a search can hold a name.
+      tags: {
+        requestId: res.headers.get("x-request-id"),
+        route: "GET /api/test",
+      },
+      contexts: undefined,
+    });
+  });
+
+  it("adds a failed query's code and table for Sentry, never its values", async () => {
+    const GET = route({ auth: "public" }, async () => {
+      throw new DrizzleQueryError(
+        'insert into "users" ("email") values ($1)',
+        ["ankit@speaker.test"],
+        Object.assign(new Error("duplicate key"), {
+          code: "23505",
+          table: "users",
+        }),
+      );
+    });
+
+    await GET(get(), noParams);
+
+    const [, options] = mockCaptureError.mock.calls[0];
+    expect(options?.contexts).toEqual({
+      database: { code: "23505", table: "users", constraint: undefined },
+    });
+    expect(JSON.stringify(options)).not.toContain("ankit@speaker.test");
+  });
+
+  it("reports nothing for an expected (domain) error: the user was told, nothing is broken", async () => {
+    const GET = route({ auth: "public" }, async () => {
+      throw new ConflictError("EVENT_FULL", "This event is full");
+    });
+
+    await GET(get(), noParams);
+
+    expect(mockCaptureError).not.toHaveBeenCalled();
+  });
+
+  it("logs one line per request: id, method, path, status and time, no query string", async () => {
+    process.env.LOG_LEVEL = "info";
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
+    const GET = route({ auth: "public" }, async () => ok(true));
+
+    const res = await GET(
+      get("http://localhost/api/test?search=ankit"),
+      noParams,
+    );
+
+    expect(log).toHaveBeenCalledTimes(1);
+    const [message, fields] = log.mock.calls[0];
+    expect(message).toBe("request");
+    expect(fields).toEqual({
+      requestId: res.headers.get("x-request-id"),
+      method: "GET",
+      path: "/api/test",
+      status: 200,
+      durationMs: expect.any(Number),
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain("ankit");
     log.mockRestore();
   });
 });
