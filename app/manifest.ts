@@ -5,7 +5,9 @@ import {
 } from "@/src/core/pwa/pwa-colors";
 
 // Next serves this at /manifest.webmanifest and adds <link rel="manifest"> to every page.
-// Icons: "Calendar" (Fluency style) from Icons8, https://icons8.com (free license: keep the credit).
+// Icons: the EventSphere "Agenda E" mark (our own design, the same drawing as src/core/ui/Logo.tsx).
+// The files are static: public/icons/*.png here, and app/icon.svg, app/favicon.ico,
+// app/apple-icon.png, which Next links by their file names.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "EventSphere",
@@ -31,6 +33,14 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      // Android cuts its own shape (circle, squircle) out of this one, so it is a full navy square
+      // with the E inside the safe zone. Without it Android shrinks the rounded icon onto a white disc.
+      {
+        src: "/icons/icon-maskable-512.png",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
     ],
   };
 }

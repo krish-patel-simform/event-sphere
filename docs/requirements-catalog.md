@@ -198,9 +198,9 @@ IDs marked **(added)** are not in the original spec text; they were added after 
 | ERR-2   | Handle invalid form submissions                                                                                                                                                                                              | all  | Todo   |
 | ERR-3   | Handle network interruptions                                                                                                                                                                                                 | all  | Done   |
 | ERR-4   | Handle missing data; meaningful error messages everywhere                                                                                                                                                                    | all  | Todo   |
-| MON-1   | Sentry captures JS exceptions                                                                                                                                                                                                | all  | Todo   |
-| MON-2   | Sentry captures unhandled promise rejections                                                                                                                                                                                 | all  | Todo   |
-| MON-3   | Sentry captures API failures (client and server)                                                                                                                                                                             | all  | Todo   |
+| MON-1   | Sentry captures JS exceptions                                                                                                                                                                                                | all  | Done   |
+| MON-2   | Sentry captures unhandled promise rejections                                                                                                                                                                                 | all  | Done   |
+| MON-3   | Sentry captures API failures (client and server)                                                                                                                                                                             | all  | Done   |
 | QUAL-1  | SonarQube passes security checks, code smells, duplication analysis                                                                                                                                                          | all  | Todo   |
 | BE-7    | Backend security: authz on every endpoint, ownership checks on /api/me/* and organizer resources, rate limiting on auth/vote/reset routes, no sensitive fields in responses, parameterized queries only, secrets server-only | all  | Todo   |
 | BE-8    | Structured server logging with request IDs; errors to Sentry without PII                                                                                                                                                     | all  | Todo   |
@@ -211,11 +211,11 @@ IDs marked **(added)** are not in the original spec text; they were added after 
 
 | ID      | Requirement                      | Status      |
 | ------- | -------------------------------- | ----------- |
-| BONUS-1 | QR code-based event check-in     | In progress |
-| BONUS-2 | Dark mode                        | Todo        |
-| BONUS-3 | Export agenda to Google Calendar | In progress |
+| BONUS-1 | QR code-based event check-in     | Done        |
+| BONUS-2 | Dark mode                        | Done        |
+| BONUS-3 | Export agenda to Google Calendar | Done        |
 | BONUS-4 | Infinite scrolling               | Todo        |
-| BONUS-5 | Event sharing                    | Todo        |
+| BONUS-5 | Event sharing                    | Done        |
 | BONUS-6 | AI-powered event recommendations | Todo        |
 
 ---

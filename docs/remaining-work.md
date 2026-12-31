@@ -3,7 +3,8 @@
 One list of all open work. Checked against the code on 2026-12-03 (branch `feature/payment-history`);
 the polls, payout-schedule, personal agenda and next-step parts were updated on 2026-12-07
 (branch `feature/pooling`). Payments, auth, agenda and Google Calendar were brought up to date on
-2026-12-09 (branch `develop`).
+2026-12-09 (branch `develop`). Every open item was re-checked against the code on 2026-12-31
+(branch `feature/sentry-monitoring`).
 Tick an item when its API, UI and tests are done, then update its status in
 [requirements-catalog.md](requirements-catalog.md). It replaces the open items of
 `auth-remaining.md`, which can be removed once you agree.
@@ -25,7 +26,7 @@ Section 9 is the next step (try the agenda and Google Calendar by hand). Section
 | Venues and halls          | admin list, create, detail, edit venue and hall, add or delete a hall, delete a never-used venue, activate or deactivate venue or halls (blocked while a session that is not over uses them), public venue browse.                                                                                                                      |
 | Payments (done)           | PaymentIntent + Payment Element checkout (no hosted Checkout page) with a 15-minute seat hold, verified webhook, the full refund flow (user cancel, organizer cancel, refund webhook), saved cards, payout accounts, payment history and receipts. Earnings and platform revenue are UI, partly on sample data, with partly built APIs. |
 | Agenda (done)             | `agenda_items` API, My agenda and Build your agenda wired to it, drag and drop inside a clash group with keyboard and screen-reader support (AGD-4 for the agenda), a real `.ics`.                                                                                                                                                      |
-| Google Calendar (BONUS-3) | connect, sync, remove synced events, disconnect; a Google event is deleted when a session leaves the agenda or a seat or ticket is cancelled; public `/privacy` and `/terms`. Real-Google run-through still open (section 5).                                                                                                           |
+| Google Calendar (BONUS-3) | connect, sync, remove synced events, disconnect; a Google event is deleted when a session leaves the agenda or a seat or ticket is cancelled; public `/privacy` and `/terms`. Checked against real Google; Done 2026-12-31.                                                                                                             |
 | Polls (built)             | draft, edit, open, close, delete, vote, remove vote, results (bar, pie, donut), live updates over SSE (Redis change counters), session Polls tab, attendee `/live-polls`, overview pages for organizer, admin and speaker (`GET /api/polls/overview`). Leftovers in section 5.                                                          |
 | Payout schedule (PAY-1)   | organizer and admin can read and change their Stripe payout interval from the earnings and revenue screens (new `PLATFORM_PAYOUT_SCHEDULE_MANAGE` permission for admins; re-run `pnpm db:seed` on an existing database).                                                                                                                |
 
@@ -137,8 +138,8 @@ Section 9 is the next step (try the agenda and Google Calendar by hand). Section
 - [x] **AUTH-3** profile: `GET` and `PATCH /api/me/profile` (names in `users`; phone, city, postal
       code in `user_profiles`). Done and checked 2026-12-22: `/profile` shows and saves the real
       details; the email address is disabled and the API refuses it (strict body).
-- [ ] **AUTH-4** profile photo: `POST` and `DELETE /api/me/profile/avatar`. Built 2026-12-22,
-      **waiting for the browser check**. Migration `0027` renames `user_profiles.avatar_url` to
+- [x] **AUTH-4** profile photo: `POST` and `DELETE /api/me/profile/avatar`. Built 2026-12-22,
+      **checked in the browser by the user on 2026-12-23**. Migration `0027` renames `user_profiles.avatar_url` to
       `avatar_public_id` (applied). Decision: the **attendee's** photo goes straight to
       **Cloudinary** from our route (not Strapi, not Vercel Blob), streamed as the raw request body
       (never held whole in memory), 2 MB, JPEG/PNG/WebP. Only the random public id is stored; the
@@ -173,8 +174,9 @@ Section 9 is the next step (try the agenda and Google Calendar by hand). Section
       go to `/dashboard`. Only a cookie check in `proxy.ts`; the real check stays in each API route.
 - [ ] **BE-7** rate limiting: login, forgot-password, reset-password and resend-otp now use the
       `auth-ip` policy (route config, checked 2026-12-03), and every API has the global limit in
-      `proxy.ts`. Still open: the vote routes (with POLL-1), and a check by hand that a blocked
-      request answers 429.
+      `proxy.ts`. The vote routes are done too (`rateLimit: "user-write"` in
+      `app/api/polls/[pollId]/votes/route.ts`, checked 2026-12-31). Still open: a check by hand that
+      a blocked request answers 429.
 - [ ] **ADM-6 to ADM-9** are marked In progress in the catalog: verify and close them.
 - [ ] **Admin dashboard on real data** (2026-12-14, feature `dashboard`): four live blocks, four
       requests sent together on mount, each with its own skeleton / error / retry. The sample file
@@ -447,10 +449,8 @@ Section 9 is the next step (try the agenda and Google Calendar by hand). Section
       (`DELETE /api/me/agenda/[sessionId]`) and when a seat or ticket is cancelled (the agenda row
       goes in the same transaction). Public `/privacy` and `/terms` pages exist for the consent
       screen. Tests are fakes only.
-- [ ] **BONUS-3: try it by hand against real Google** (nothing has run against Google or the
-      Postgres SQL of `listSyncedEventsOfEvent`): connect, sync two clashing sessions, cancel the
-      first choice and sync again (the second must appear), remove from the agenda, cancel a seat,
-      cancel a ticket, disconnect. Then mark BONUS-3 Done in the catalog.
+- [x] **BONUS-3: try it by hand against real Google**: checked by the user, BONUS-3 marked Done in
+      the catalog on 2026-12-31.
 - [ ] **BONUS-3: replace the placeholder contact email** `LEGAL_CONTACT_EMAIL`
       (`support@eventsphere.example`) in `src/features/legal/constants.ts` before the pages go to
       Google or to production. Also missing: `/organizer-terms` and `/support` pages.
@@ -535,9 +535,9 @@ What is left (from the 2026-12-07 review; the number is the review finding):
 - [ ] Not decided, left as is: `max_choices` aside, the design's default chart,
       "only organizers and speakers" results, CSV export and Q&A tab are not built (Static badge or
       out of scope).
-- [ ] When the PR is opened (`/pr`): this branch also carries PAY-1 (payout schedule), the PWA
-      guide, a `core/ui` reformat and a slash-command change. List every commit under its
-      requirement ID in the description (review finding #8; no history rewrite).
+- [x] When the PR is opened (`/pr`): this branch also carries PAY-1 (payout schedule), the PWA
+      guide, a `core/ui` reformat and a slash-command change. No longer relevant: that PR (#7,
+      `feature/pooling`) was merged in `4091e46` (checked 2026-12-31).
 - [ ] `docs/polls-progress.md` is still a per-module tracker with its own pending boxes. Everything
       above replaces them; delete or shrink it to a done-log once you agree (review finding #11).
 - [ ] Review findings you decided to leave: #9 (the `!` on `body.showResults` in `updatePoll`, kept
@@ -545,10 +545,12 @@ What is left (from the 2026-12-07 review; the number is the review finding):
 
 ### Notifications and announcements (NOTIF-1 to 7, ORG-3)
 
-- [ ] Notifications table, SSE route with reconnect, reminder job (Vercel Cron, secret-protected),
-      registration confirmation, session updates (event cancelled, session moved or cancelled),
-      poll announcements, organizer announcements, notification center UI and unread badge
-      (`/notifications` is on sample data, and there are no notification routes).
+- [ ] **Notifications: built, the reminder job is left** (checked 2026-12-31). Built: the table
+      (migration `0025`), `/api/me/notifications` (list, unread count, read, read all, SSE
+      stream), the bell and the `/notifications` page, 11 types (registration, session and event
+      changes, polls, announcements) and the daily clean-up cron. Still open: the event reminder
+      job (NOTIF-1; parked in `docs/notifications-plan.md`, needs a decision), the checks by hand,
+      then NOTIF-1 to 7 in the catalog (all still Todo).
 
 ### Dashboards: progress tracker (DASH-1 to 8, BE-6)
 
@@ -643,30 +645,47 @@ only (the KPI cards and the 14-day registrations chart stay as they were). Amoun
       nothing is stored, a CMS outage only hides the profile item. The Attendee feedback and Recent
       updates cards were removed (no ratings table, no notifications module). Still **Static**:
       only the Average rating KPI card (shows a dash).
-- [ ] **Left over from the spec, not built**: a date filter on the organizer dashboard (DASH-6;
-      the KPI API takes `periodDays` for the admin, the organizer one is fixed), pie and donut on the
-      organizer dashboard (the admin one has them), and a Refresh button (DASH-7). Quick actions on
-      the event overview link to analytics (section 3D).
+- [x] **Left over from the spec** (checked 2026-12-31): the organizer dashboard now has a Period
+      filter (DASH-6, `OrganizerAnalytics`), a pie chart and a Refresh button (DASH-7,
+      `OrganizerRefreshButton`). The donut was skipped on purpose (decision of 2026-12-16). Quick
+      actions on the event overview are still static: see section 3D.
 
 ### PWA (PWA-1 to 5)
 
-- [ ] Manifest, Serwist service worker, cached assets and schedules, previously viewed events
-      offline, offline banner and fallback page. Nothing exists in `public/` yet (only the Next.js
-      starter SVGs), and Serwist is not installed.
+- [x] Manifest, Serwist service worker, cached assets and schedules, previously viewed events
+      offline, offline banner and fallback page: built (checked 2026-12-31: `app/manifest.ts`,
+      `app/sw.ts`, `src/core/pwa/`, `src/core/network/OfflineBanner.tsx`, `app/offline/page.tsx`).
+- [ ] **PWA leftovers** (tracker in `docs/pwa-implementation-plan.md`): Phase 2 (install button,
+      the Chrome and iPhone check) and Phase 6 (personal offline data: two browser checks) are In
+      progress; Phase 8 (Playwright, installability check, docs, catalog) is Todo.
 
 ## 6. Quality, monitoring and delivery
 
-- [ ] **Sentry** (MON-1 to 3): not installed. Failures should be reported without personal data.
-      One place is ready: `reportFailure` in `src/core/http/report-failure.ts` logs a description
-      without the raw error and has a TODO for `Sentry.captureException`.
-- [ ] **Error pages and states** (ERR-1 to 4): no `error.tsx`, `global-error.tsx`, `not-found.tsx`
-      or `loading.tsx` (checked 2026-12-03), and no offline or network detection.
+- [x] **Sentry** (MON-1 to 3): DONE 2026-12-31, checked by hand in a production build (catalog
+      updated). `@sentry/nextjs` 11.30, project `event-sphere`. Browser and server SDKs start from
+      `instrumentation-client.ts` and `instrumentation.ts`, shared options in `src/core/monitoring/`
+      (no personal data: `dataCollection` off, `scrub-event.ts` as `beforeSend`). Reported:
+      uncaught errors and rejections (Sentry itself), route 500s with `requestId` + `route` tags
+      (`route-handler.ts`), handled failures as warnings (`reportFailure`), client 5xx and
+      `INVALID_RESPONSE` (`base-api.service.ts`), error pages; user = id only.
+- [ ] **Sentry on Vercel**: add `SENTRY_AUTH_TOKEN` (from `.env.sentry-build-plugin`, never
+      committed) to the Vercel project, so source maps are uploaded and production stack traces
+      are readable.
+- [ ] **Sentry in the email worker**: `scripts/email-worker.ts` is its own Node process, so Sentry
+      does not start there. Decide whether it needs its own `Sentry.init`.
+- [ ] **Error pages and states** (ERR-1 to 4): `app/error.tsx`, `app/(app)/error.tsx` (keeps the
+      side menu), `app/global-error.tsx` and `app/not-found.tsx` built 2026-12-31 (shared
+      `ErrorFallback` in `src/core/ui`). Offline detection (ERR-3) is done. Still open: the rest of
+      ERR-1/2/4 (loading, empty and error states on every data view) before the catalog moves.
 - [ ] **State** (STATE-1): only one Redux slice exists (`auth-flow`, in `src/redux/slices`). The
       project fetches with React Query and keeps Redux for client state, so decide which of auth,
       profile, events, registrations, notifications, polling and dashboard need a slice, and note it
       in the docs.
-- [ ] **Structured logs and request IDs** (BE-8): not done. Failures go through `reportFailure`; add
-      request IDs and structured logs there.
+- [ ] **Structured logs and request IDs** (BE-8): BUILT 2026-12-31. `src/core/http/logger.ts`
+      writes one JSON line per entry in production (readable `message, fields` locally), blanks
+      secret keys; `route()` logs one line per request (`requestId`, method, path, status,
+      `durationMs`), and the same id is the `x-request-id` header and the Sentry tag. Still open:
+      check the JSON lines in Vercel's logs after deploying, then mark BE-8 Done.
 - [ ] **Tests**: Playwright does not exist (no `playwright.config`, no e2e folder; TEST-2: sign up,
       login, register for an event, poll, payment, plus the event journey: create, add session,
       publish, find, open). Jest is set up (`jest.config.ts`). Repositories are only covered through
@@ -679,8 +698,9 @@ only (the KPI cards and the 14-day registrations chart stay as they were). Amoun
       `EMAIL_TO` optional before deploying, or no user receives an email.
 - [ ] **Deliverables** (DEL-1, DOD-1): API collection, test report, technical documentation and
       README, and all review comments resolved.
-- [ ] **Bonus** (only after every mandatory item): QR check-in, dark mode, infinite scroll,
-      sharing, recommendations. Google Calendar export (BONUS-3) is built; see "Personal agenda".
+- [ ] **Bonus** (only after every mandatory item): DONE 2026-12-31 (catalog updated): QR check-in
+      (BONUS-1), dark mode (BONUS-2), Google Calendar export (BONUS-3), event sharing (BONUS-5).
+      Still open: infinite scroll (BONUS-4), AI recommendations (BONUS-6).
 
 ## 7. To verify by hand (needs organizer and admin logins)
 
@@ -697,8 +717,9 @@ only (the KPI cards and the 14-day registrations chart stay as they were). Amoun
 
 - [ ] Review and mark Done in the catalog: AUTH-1, 2, 6, 7, 9 and BE-1 to BE-5 (built, still
       Todo).
-- [ ] **Catalog drift (2026-12-09)**: REG-5 and REG-6 say Todo, but they are done (mark them
-      Done). AGD-1, 2, 3 are built (mark Done after the hand check). REG-7 says In progress, which is right. REG-1 to REG-4
+- [ ] **Catalog drift (2026-12-09, re-checked 2026-12-31)**: REG-5 and REG-6 are Done in the
+      catalog now. AGD-1, 2, 3 are built (still In progress: mark Done after the hand check). New:
+      DET-4 (share an event) says In progress while BONUS-5 (event sharing) is Done: align them. REG-7 says In progress, which is right. REG-1 to REG-4
       are Done, which matches the code. DISC-1, DISC-3, DET-2 and AGD-4 say In progress, which
       matches the open items above.
 - [x] New IDs are in the catalog: `VEN-1` admin manages venues and halls, `VEN-2` edit a venue or
@@ -820,11 +841,12 @@ protection.
 **Status:** parked on 2026-12-07 (profile, avatar and password change are not planned yet). The
 guide above stays valid; start it by saying "Implement it" when you want it.
 
-## BONUS-1: QR check-in, left to verify by hand
+## BONUS-1: QR check-in (Done 2026-12-31)
 
 Built and covered by tests on 2026-12-09 (ticket QR in `TicketDialog`, camera in `CheckInScanner`,
-status panel on the right of the door, `method: "manual" | "qr_scan"` stored on both doors). Jest
-cannot use a camera, so these are still to check on a real device before BONUS-1 becomes `Done`:
+status panel on the right of the door, `method: "manual" | "qr_scan"` stored on both doors). The
+user marked BONUS-1 Done in the catalog on 2026-12-31. The device checks below are kept as a
+reference for a later re-test:
 
 - [ ] Open the check-in page on a phone over HTTPS (the camera needs a secure page; `localhost` is
       the only plain-http exception). Start the camera, allow it, scan a ticket QR from My tickets

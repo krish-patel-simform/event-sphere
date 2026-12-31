@@ -19,8 +19,10 @@ import type {
   RateLimitPolicyName,
   UserRateLimitPolicyName,
 } from "./rate-limit-policies";
+import { captureError } from "../monitoring/capture";
+import { logger } from "./logger";
 import { errorResponse } from "./response";
-import { describeError } from "./safe-error";
+import { databaseContext, describeError } from "./safe-error";
 
 /**
  * Who may call the route. Required on every route, so forgetting it is a compile error
@@ -95,6 +97,7 @@ export function route<P>(
     await connection();
 
     const requestId = crypto.randomUUID();
+    const startedAt = performance.now();
 
     let response: Response;
     try {
@@ -128,6 +131,15 @@ export function route<P>(
 
     // Quote this id when reporting a problem; it is also in the server log line.
     response.headers.set("x-request-id", requestId);
+    // One line per request (BE-8). The path, never the query string (a search can hold a name),
+    // and never the body. For a stream (SSE) the time is until the stream opened.
+    logger.info("request", {
+      requestId,
+      method: req.method,
+      path: req.nextUrl.pathname,
+      status: response.status,
+      durationMs: Math.round(performance.now() - startedAt),
+    });
     return response;
   };
 }
@@ -196,18 +208,25 @@ function appErrorResponse(error: AppError): Response {
 }
 
 // Unexpected: a bug or an outage. The log gets what kind of error and where, never the raw
-// error: a database error carries the query and its values (emails, names). Search the logs by
-// the request id, which is also the x-request-id response header. (Sentry reporting is added
-// with MON-*; send describeError(error) there too, not the raw error.)
+// error: a database error carries the query and its values (emails, names). Search the logs and
+// Sentry by the request id, which is also the x-request-id response header (MON-3, BE-8).
+// This error was caught here, so Next's onRequestError never sees it: it is reported now, once.
+// Sentry gets the error itself (stack, grouping); scrub-event.ts strips query values and emails.
 function logUnexpected(
   error: unknown,
   req: NextRequest,
   requestId: string,
 ): void {
-  console.error(
-    `[${requestId}] ${req.method} ${req.nextUrl.pathname} failed:`,
-    describeError(error),
-  );
+  const description = describeError(error);
+  const routeName = `${req.method} ${req.nextUrl.pathname}`;
+  logger.error(`[${requestId}] ${routeName} failed:`, {
+    requestId,
+    ...description,
+  });
+  captureError(error, {
+    tags: { requestId, route: routeName },
+    contexts: databaseContext(description),
+  });
 }
 
 function toErrorResponse(

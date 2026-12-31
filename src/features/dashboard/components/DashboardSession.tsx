@@ -2,8 +2,9 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useLayoutEffect, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, type ReactNode } from "react";
 import { isNetworkError } from "@/src/core/api-client/network-error";
+import { setMonitoringUser } from "@/src/core/monitoring/capture";
 import { OfflineGuard } from "@/src/core/network/OfflineGuard";
 import { ServerUnreachableProvider } from "@/src/core/network/use-is-offline";
 import { useOnlineStatus } from "@/src/core/network/use-online-status";
@@ -91,6 +92,13 @@ export function DashboardSession({ children }: { children: ReactNode }) {
     onRestoredOffline: () => void askMeOnceWithoutRetry(queryClient),
     rules: PERSONAL_DATA_RULES,
   });
+
+  // Errors reported from now on carry who hit them: the user's id only (never an email or a
+  // name), or nobody for a guest or after logout. Before any early return: hooks keep their order.
+  const monitoredUserId = me && !isGuest ? me.id : null;
+  useEffect(() => {
+    setMonitoringUser(monitoredUserId);
+  }, [monitoredUserId]);
 
   // Leaving this layout hides it (React <Activity>) instead of unmounting it, so a finished logout
   // would stay "done" here, and the layout would show "Signing out" for ever the next time it is

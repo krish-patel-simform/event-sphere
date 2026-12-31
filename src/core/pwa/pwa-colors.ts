@@ -6,8 +6,8 @@
 export const PWA_THEME_COLOR = "#1d4e8f";
 
 /**
- * Splash screen background while the installed app starts. White, because the icon is a blue
- * calendar with a transparent background: it needs a light color behind it to be seen.
+ * Splash screen background while the installed app starts. White, so the navy icon tile stands out
+ * (the same white as the app's own page background, so there is no flash when the page appears).
  */
 export const PWA_BACKGROUND_COLOR = "#ffffff";
 

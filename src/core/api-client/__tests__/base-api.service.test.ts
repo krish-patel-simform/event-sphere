@@ -1,5 +1,6 @@
 import { AxiosError, type AxiosAdapter } from "axios";
 import { z } from "zod";
+import { captureError } from "../../monitoring/capture";
 import {
   ApiError,
   apiRequest,
@@ -7,7 +8,11 @@ import {
   baseApiService,
 } from "../base-api.service";
 
-type Reply = { status: number; data?: unknown };
+type Reply = {
+  status: number;
+  data?: unknown;
+  headers?: Record<string, string>;
+};
 type Call = { method: string | undefined; url: string; body: unknown };
 
 const unauthorized: Reply = {
@@ -31,13 +36,17 @@ const fakeServer: AxiosAdapter = async (config) => {
   if (url === "/auth/refresh") await new Promise((r) => setTimeout(r, 5));
 
   const attempt = calls.filter((call) => call.url === url).length;
-  const { status, data } = reply(url, attempt);
-  const response = { data, status, statusText: "", headers: {}, config };
+  const { status, data, headers = {} } = reply(url, attempt);
+  const response = { data, status, statusText: "", headers, config };
   if (status >= 200 && status < 300) return response;
   throw new AxiosError("failed", "ERR_BAD_REQUEST", config, null, response);
 };
 
 const urls = () => calls.map((call) => call.url);
+
+// Sentry stays out: only what the client reports is checked (MON-3).
+jest.mock("../../monitoring/capture", () => ({ captureError: jest.fn() }));
+const mockCaptureError = jest.mocked(captureError);
 
 const originalAdapter = baseApiService.defaults.adapter;
 beforeAll(() => {
@@ -293,5 +302,82 @@ describe("apiRequestPage", () => {
       status: 403,
       code: "FORBIDDEN",
     });
+  });
+});
+
+describe("reporting failed calls to Sentry (MON-3, client side)", () => {
+  beforeEach(() => mockCaptureError.mockClear());
+
+  it("reports a 5xx with the endpoint, the status and the server's request id", async () => {
+    reply = () => ({
+      status: 500,
+      data: {
+        error: { code: "INTERNAL_ERROR", message: "Something went wrong" },
+      },
+      headers: { "x-request-id": "req-123" },
+    });
+
+    const failure = getMe();
+
+    await expect(failure).rejects.toMatchObject({
+      status: 500,
+      requestId: "req-123",
+    });
+    expect(mockCaptureError).toHaveBeenCalledTimes(1);
+    expect(mockCaptureError.mock.calls[0][1]).toEqual({
+      tags: {
+        endpoint: "GET /auth/me",
+        status: "500",
+        code: "INTERNAL_ERROR",
+        requestId: "req-123",
+      },
+    });
+  });
+
+  it("reports a response the schema refuses, with where it was wrong and not the values", async () => {
+    reply = () => ({
+      status: 200,
+      data: { data: { id: 42, email: "ankit@speaker.test" } },
+      headers: { "x-request-id": "req-456" },
+    });
+
+    await expect(getMe()).rejects.toMatchObject({
+      code: "INVALID_RESPONSE",
+      requestId: "req-456",
+    });
+    expect(mockCaptureError).toHaveBeenCalledTimes(1);
+    const options = mockCaptureError.mock.calls[0][1];
+    expect(options?.tags).toMatchObject({
+      endpoint: "GET /auth/me",
+      code: "INVALID_RESPONSE",
+      requestId: "req-456",
+    });
+    expect(options?.contexts).toEqual({
+      response: { issues: ["data.id: invalid_type"] },
+    });
+    expect(JSON.stringify(options)).not.toContain("ankit@speaker.test");
+  });
+
+  it("does not report expected answers (4xx): the user is told, nothing is broken", async () => {
+    reply = () => ({
+      status: 409,
+      data: { error: { code: "EVENT_FULL", message: "Full" } },
+    });
+
+    await expect(getMe()).rejects.toBeInstanceOf(ApiError);
+    expect(mockCaptureError).not.toHaveBeenCalled();
+  });
+
+  it("does not report a call that got no answer (offline): ERR-3 handles it", async () => {
+    const offline: AxiosAdapter = async (config) => {
+      throw new AxiosError("Network Error", "ERR_NETWORK", config);
+    };
+    baseApiService.defaults.adapter = offline;
+    try {
+      await expect(getMe()).rejects.toMatchObject({ code: "NETWORK_ERROR" });
+    } finally {
+      baseApiService.defaults.adapter = fakeServer;
+    }
+    expect(mockCaptureError).not.toHaveBeenCalled();
   });
 });
